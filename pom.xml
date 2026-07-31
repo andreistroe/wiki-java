@@ -47,6 +47,14 @@
                         <target>21</target>
                         <testSource>21</testSource>
                         <testTarget>21</testTarget>
+                        <proc>full</proc>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>1.18.44</version>
+                            </path>
+                        </annotationProcessorPaths>
                         <includes>
                             <include>**/*.java</include>
                         </includes>
@@ -195,7 +203,7 @@
 		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
-			<version>1.18.30</version>
+			<version>1.18.44</version>
 			<scope>provided</scope>
 		</dependency>
     </dependencies>
