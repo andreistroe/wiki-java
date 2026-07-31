@@ -18,13 +18,14 @@ package org.wikibase;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -638,24 +639,27 @@ public class Wikibase extends Wiki {
             }
         }
 
-        URL queryService = new URL(queryServiceUrl);
-        logurl(queryServiceUrl, "query");
-        HttpURLConnection queryServiceConnection = (HttpURLConnection) queryService.openConnection();
-        queryServiceConnection.setDoOutput(true);
-        // queryServiceConnection.setRequestProperty("Accept", "application/sparql-results+xml");
-        queryServiceConnection.setRequestProperty("User-Agent",
-            "Wikibase.java/0.36/ https://github.com/andreistroe/wiki-java");
-
         Map<String, String> parameters = new HashMap<>();
         parameters.put("format", "xml");
         parameters.put("query", queryString);
 
-        queryServiceConnection.setRequestMethod("GET");
-        try (DataOutputStream out = new DataOutputStream(queryServiceConnection.getOutputStream())) {
-            out.writeBytes(buildParameterString(parameters));
+        // Use POST (not GET) so long queries don't risk hitting URL length limits
+        // enforced by servers/proxies once the query is URL-encoded.
+        String parameterString = buildParameterString(parameters);
+        URL queryService = new URL(queryServiceUrl);
+        logurl(queryService.toString(), "query");
+        HttpURLConnection queryServiceConnection = (HttpURLConnection) queryService.openConnection();
+        // queryServiceConnection.setRequestProperty("Accept", "application/sparql-results+xml");
+        queryServiceConnection.setRequestProperty("User-Agent",
+            "Wikibase.java/0.36/ https://github.com/andreistroe/wiki-java");
+        queryServiceConnection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+        queryServiceConnection.setRequestMethod("POST");
+        queryServiceConnection.setDoOutput(true);
+        try (OutputStream out = queryServiceConnection.getOutputStream()) {
+            out.write(parameterString.getBytes(StandardCharsets.UTF_8));
             out.flush();
         }
-        log(Level.INFO, "query", "Query string: " + buildParameterString(parameters));
+        log(Level.INFO, "query", "Query string: " + parameterString);
 
         int status = queryServiceConnection.getResponseCode();
         if (429 == status) {
