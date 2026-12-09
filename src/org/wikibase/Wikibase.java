@@ -593,6 +593,35 @@ public class Wikibase extends Wiki {
         log(Level.INFO, "setDescription", text1);
     }
 
+    /**
+     * Sets (creates or overwrites) the sitelink from the wikibase item with the given
+     * QID to a page on the specified site. Use this after creating a new page on a
+     * wiki, to connect that page to its corresponding wikibase item.
+     *
+     * @param qid the QID of the wikibase item, e.g. "Q123"
+     * @param site the site id of the target wiki, e.g. "rowiki"
+     * @param pageName the title of the page on that site
+     * @throws IOException
+     * @throws WikibaseException
+     */
+    public void setSitelink(String qid, String site, String pageName) throws IOException, WikibaseException {
+        throttle();
+
+        String token = obtainToken();
+        Map<String, String> getParams = new HashMap<>();
+        getParams.put("action", "wbsetsitelink");
+        getParams.put("id", qid);
+
+        Map<String, Object> postParams = new HashMap<>();
+        postParams.put("linksite", site);
+        postParams.put("linktitle", pageName);
+        postParams.put("token", token);
+        postParams.put("format", "xml");
+        String text1 = makeApiCall(getParams, postParams, "setSitelink");
+        detectUncheckedErrors(text1, null, null);
+        log(Level.INFO, "setSitelink", text1);
+    }
+
     private String obtainToken() throws IOException, WikibaseException {
         Map<String, String> getParams = new HashMap<>();
         getParams.put("action", "query");
@@ -855,19 +884,62 @@ public class Wikibase extends Wiki {
         login(username, password);
     }
 
+    /**
+     * Returns whether this session has stored credentials that can be used for
+     * re-authentication. Anonymous reads do not have re-login capability.
+     */
+    public boolean hasStoredCredentials()
+    {
+        return savedUsername != null && savedPassword != null;
+    }
+
+    private static final int RELOGIN_MAX_ATTEMPTS = 3;
+    private static final long RELOGIN_BACKOFF_MILLIS = 3000;
+
     private void relogin() throws IOException, FailedLoginException
     {
-        if (savedUsername != null && savedPassword != null)
-        {
-            log(Level.WARNING, "relogin", "Session expired, attempting re-login...");
-            int initialAssertionMode = getAssertionMode();
-            setAssertionMode(ASSERT_NONE);
-            login(savedUsername, savedPassword);
-            setAssertionMode(initialAssertionMode);
-        }
-        else
+        if (savedUsername == null || savedPassword == null)
         {
             throw new AssertionError("Session expired and no stored credentials for re-login.");
+        }
+        log(Level.WARNING, "relogin", "Session expired, attempting re-login...");
+        int initialAssertionMode = getAssertionMode();
+        setAssertionMode(ASSERT_NONE);
+        try
+        {
+            // MediaWiki's login API returns the same generic "incorrect username or
+            // password" reason for wrong credentials AND for transient issues like login
+            // throttling (deliberately, to prevent username enumeration), so we cannot
+            // tell them apart from the response alone. Retry with backoff: a transient
+            // issue clears up within a few seconds, a genuinely wrong password won't.
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    login(savedUsername, savedPassword);
+                    return;
+                }
+                catch (FailedLoginException fle)
+                {
+                    if (attempt >= RELOGIN_MAX_ATTEMPTS)
+                        throw fle;
+                    log(Level.WARNING, "relogin", "Re-login attempt " + attempt + " failed (" + fle.getMessage()
+                        + "), retrying in " + RELOGIN_BACKOFF_MILLIS + "ms...");
+                    try
+                    {
+                        Thread.sleep(RELOGIN_BACKOFF_MILLIS);
+                    }
+                    catch (InterruptedException ie)
+                    {
+                        Thread.currentThread().interrupt();
+                        throw fle;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            setAssertionMode(initialAssertionMode);
         }
     }
     

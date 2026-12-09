@@ -16,11 +16,15 @@
 */
 package org.wikibase.data;
 
+import java.util.Locale;
+import java.util.Objects;
+
 public class Quantity extends WikibaseData {
     private double amount;
     private Item unit;
-    private double lowerBound;
-    private double upperBound;
+    // null when the quantity has no bounds
+    private Double lowerBound;
+    private Double upperBound;
 
     public double getAmount() {
         return amount;
@@ -38,19 +42,19 @@ public class Quantity extends WikibaseData {
         this.unit = unit;
     }
 
-    public double getLowerBound() {
+    public Double getLowerBound() {
         return lowerBound;
     }
 
-    public void setLowerBound(double lowerBound) {
+    public void setLowerBound(Double lowerBound) {
         this.lowerBound = lowerBound;
     }
 
-    public double getUpperBound() {
+    public Double getUpperBound() {
         return upperBound;
     }
 
-    public void setUpperBound(double upperBound) {
+    public void setUpperBound(Double upperBound) {
         this.upperBound = upperBound;
     }
 
@@ -75,10 +79,18 @@ public class Quantity extends WikibaseData {
     public String valueToJSON() {
         StringBuilder sbuild = new StringBuilder();
         sbuild .append('{');
-        sbuild.append(String.format("\"amount\": \"%+f\",", amount));
-        sbuild.append(String.format("\"unit\": \"http://www.wikidata.org/entity/%s\",", unit.getEnt().getId()));
-        sbuild.append(String.format("\"upperBound\": \"%+f\",", upperBound));
-        sbuild.append(String.format("\"lowerBound\": \"%+f\"", lowerBound));
+        sbuild.append(String.format(Locale.ROOT, "\"amount\": \"%+f\"", amount));
+        if (null != unit && null != unit.getEnt()) {
+            sbuild.append(String.format(",\"unit\": \"http://www.wikidata.org/entity/%s\"", unit.getEnt().getId()));
+        } else {
+            sbuild.append(",\"unit\": \"1\"");
+        }
+        if (null != upperBound) {
+            sbuild.append(String.format(Locale.ROOT, ",\"upperBound\": \"%+f\"", upperBound));
+        }
+        if (null != lowerBound) {
+            sbuild.append(String.format(Locale.ROOT, ",\"lowerBound\": \"%+f\"", lowerBound));
+        }
         sbuild.append('}');
         return sbuild.toString();
     }
@@ -103,7 +115,7 @@ public class Quantity extends WikibaseData {
             return false;
         }
         Quantity other = (Quantity) obj;
-        return Double.compare(amount, other.amount) == 0 && Double.compare(lowerBound, other.lowerBound) == 0 && Double.compare(upperBound, other.upperBound) == 0
+        return Double.compare(amount, other.amount) == 0 && Objects.equals(lowerBound, other.lowerBound) && Objects.equals(upperBound, other.upperBound)
             && (unit != null ? unit.equals(other.unit) : other.unit == null);
     }
 }
