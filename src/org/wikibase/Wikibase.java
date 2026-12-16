@@ -230,6 +230,7 @@ public class Wikibase extends Wiki {
         postParams.put("fromtitle", fromtitle);
         postParams.put("fromsite", fromsite);
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
 
         getParams.put("action", "wblinktitles");
@@ -274,6 +275,7 @@ public class Wikibase extends Wiki {
         postParams.put("data", createdEntity.toJSON());
         postParams.put("clear", "yes");
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
 
         String text1 = makeApiCall(getParams, postParams, "createItem");
@@ -337,6 +339,7 @@ public class Wikibase extends Wiki {
         postParams.put("property", claim.getProperty().getId());
         postParams.put("value", claim.getValue().valueToJSON());
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text1 = makeApiCall(getParams, postParams, "addClaim");
 
@@ -396,6 +399,7 @@ public class Wikibase extends Wiki {
         Map<String, Object> postParams = new HashMap<>();
         postParams.put("claim", claim.toJSON());
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text = makeApiCall(getParams, postParams, "editClaim");
         detectUncheckedErrors(text, null, null);
@@ -454,6 +458,7 @@ public class Wikibase extends Wiki {
         Map<String, Object> postParams = new HashMap<>();
         postParams.put("claim", claimId);
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text1 = makeApiCall(getParams, postParams, "removeClaim");
         detectUncheckedErrors(text1, null, null);
@@ -500,6 +505,7 @@ public class Wikibase extends Wiki {
         Map<String, Object> postParams = new HashMap<>();
         postParams.put("value", qualifier.valueToJSON());
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text1 = makeApiCall(getParams, postParams, "addQualifier");
         detectUncheckedErrors(text1, null, null);
@@ -550,6 +556,7 @@ public class Wikibase extends Wiki {
         Map<String, Object> postParams = new HashMap<>();
         postParams.put("snaks", snakBuilder.toString());
         postParams.put("token", edittoken);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text1 = makeApiCall(getParams, postParams, "addReference");
         detectUncheckedErrors(text1, null, null);
@@ -569,6 +576,7 @@ public class Wikibase extends Wiki {
         postParams.put("language", language);
         postParams.put("value", label);
         postParams.put("token", token);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
 
         String text1 = makeApiCall(getParams, postParams, "setLabel");
@@ -604,6 +612,7 @@ public class Wikibase extends Wiki {
             ? "\u001F" + String.join("\u001F", aliases)
             : String.join("|", aliases));
         postParams.put("token", token);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
 
         String text1 = makeApiCall(getParams, postParams, "addAliases");
@@ -623,6 +632,7 @@ public class Wikibase extends Wiki {
         postParams.put("language", language);
         postParams.put("value", description);
         postParams.put("token", token);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text1 = makeApiCall(getParams, postParams, "setDescription");
         detectUncheckedErrors(text1, null, null);
@@ -652,10 +662,22 @@ public class Wikibase extends Wiki {
         postParams.put("linksite", site);
         postParams.put("linktitle", pageName);
         postParams.put("token", token);
+        addBotFlag(postParams);
         postParams.put("format", "xml");
         String text1 = makeApiCall(getParams, postParams, "setSitelink");
         detectUncheckedErrors(text1, null, null);
         log(Level.INFO, "setSitelink", text1);
+    }
+
+    /**
+     * Marks the edit as a bot edit, like {@link Wiki#edit}, if edits are marked as bot by default
+     * and the logged-in user has the bot right.
+     */
+    private void addBotFlag(Map<String, Object> postParams) {
+        User currentUser = getCurrentUser();
+        if (isMarkBot() && currentUser != null && currentUser.isAllowedTo("bot")) {
+            postParams.put("bot", "1");
+        }
     }
 
     private String obtainToken() throws IOException, WikibaseException {
