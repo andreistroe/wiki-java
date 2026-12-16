@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -573,6 +574,41 @@ public class Wikibase extends Wiki {
         String text1 = makeApiCall(getParams, postParams, "setLabel");
         detectUncheckedErrors(text1, null, null);
         log(Level.INFO, "setLabel", text1);
+    }
+
+    /**
+     * Adds aliases in the given language to the wikibase item, keeping the aliases it already has.
+     *
+     * @param qid the QID of the wikibase item, e.g. "Q123"
+     * @param language the language code of the aliases, e.g. "ro"
+     * @param aliases the aliases to add; aliases already present are left unchanged
+     * @throws IOException
+     * @throws WikibaseException
+     */
+    public void addAliases(String qid, String language, Collection<String> aliases) throws IOException, WikibaseException {
+        if (aliases == null || aliases.isEmpty()) {
+            return;
+        }
+        throttle();
+
+        String token = obtainToken();
+        Map<String, String> getParams = new HashMap<>();
+        getParams.put("action", "wbsetaliases");
+        getParams.put("id", qid);
+
+        Map<String, Object> postParams = new HashMap<>();
+        postParams.put("language", language);
+        // Multi-value API parameters use U+001F as separator when a value contains "|".
+        boolean pipeInValues = aliases.stream().anyMatch(alias -> alias.contains("|"));
+        postParams.put("add", pipeInValues
+            ? "\u001F" + String.join("\u001F", aliases)
+            : String.join("|", aliases));
+        postParams.put("token", token);
+        postParams.put("format", "xml");
+
+        String text1 = makeApiCall(getParams, postParams, "addAliases");
+        detectUncheckedErrors(text1, null, null);
+        log(Level.INFO, "addAliases", text1);
     }
 
     public void setDescription(String qid, String language, String description) throws IOException, WikibaseException {
